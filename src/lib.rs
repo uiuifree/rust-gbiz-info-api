@@ -1,152 +1,100 @@
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use crate::error::GBizApiError;
-use crate::http::HttpClient;
-use crate::types::HojinInfoResponse;
+//! [gBizINFO REST API (v2)](https://info.gbiz.go.jp/) の Rust クライアント。
+//!
+//! gBizINFO は経済産業省が提供する法人情報サイトで、法人として登記されている約400万社を対象に、
+//! 法人番号・法人名・本社所在地に加え、届出・認定、表彰、財務、特許、調達、補助金、職場情報などの
+//! 法人活動情報を取得できる。
+//!
+//! # セットアップ
+//!
+//! API トークンを [Web API利用申請](https://info.gbiz.go.jp/hojin/various_registration/form)で取得し、
+//! [`GbizInfoClient::new`] に渡す。
+//!
+//! # 使い方
+//!
+//! ```no_run
+//! use gbiz_info_api::{GbizInfoClient, HojinSearchQuery, UpdateInfoQuery};
+//!
+//! # async fn example() -> Result<(), gbiz_info_api::GbizError> {
+//! let client = GbizInfoClient::new("YOUR_API_TOKEN");
+//!
+//! // 法人検索
+//! let res = client
+//!     .search(&HojinSearchQuery::new().name("トヨタ自動車").limit(10))
+//!     .await?;
+//! for info in res.into_hojin_infos() {
+//!     println!("{}", info.name.unwrap_or_default());
+//! }
+//!
+//! // 法人番号を指定して基本情報を取得
+//! let res = client.hojin("1180301018771").await?;
+//!
+//! // メタデータ(出典元・最終更新日等)付きで財務情報を取得
+//! let res = client.finance("1180301018771").metadata_flg(true).await?;
+//!
+//! // 期間内に追加/更新された法人基本情報を取得(ページング付き)
+//! let res = client
+//!     .update_info(&UpdateInfoQuery::new("20260401", "20260430"))
+//!     .await?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # エラーハンドリング
+//!
+//! すべての API 呼び出しは [`Result<_, GbizError>`](GbizError) を返す。
+//! HTTP ステータスエラーはレスポンスボディ付きの [`GbizError::Status`] になる。
+//!
+//! ```no_run
+//! # use gbiz_info_api::{GbizInfoClient, GbizError};
+//! # async fn example(client: GbizInfoClient) {
+//! match client.hojin("0000000000000").await {
+//!     Ok(res) => { /* ... */ }
+//!     Err(err) if err.is_not_found() => eprintln!("法人が見つかりません"),
+//!     Err(GbizError::Status { status, body }) => eprintln!("API エラー {status}: {body}"),
+//!     Err(err) => eprintln!("通信エラー等: {err}"),
+//! }
+//! # }
+//! ```
+//!
+//! # 対応エンドポイント
+//!
+//! | [`GbizInfoClient`] のメソッド | エンドポイント | レスポンス |
+//! | --- | --- | --- |
+//! | [`search`](GbizInfoClient::search) | `GET /v2/hojin` | [`SearchResponse`] |
+//! | [`hojin`](GbizInfoClient::hojin) | `GET /v2/hojin/{corporate_number}` | [`HojinResponse`] |
+//! | [`certification`](GbizInfoClient::certification) | `GET /v2/hojin/{corporate_number}/certification` | [`HojinChildResponse`] |
+//! | [`commendation`](GbizInfoClient::commendation) | `GET /v2/hojin/{corporate_number}/commendation` | [`HojinChildResponse`] |
+//! | [`corporation`](GbizInfoClient::corporation) | `GET /v2/hojin/{corporate_number}/corporation` | [`HojinChildResponse`] |
+//! | [`finance`](GbizInfoClient::finance) | `GET /v2/hojin/{corporate_number}/finance` | [`HojinChildResponse`] |
+//! | [`patent`](GbizInfoClient::patent) | `GET /v2/hojin/{corporate_number}/patent` | [`HojinChildResponse`] |
+//! | [`procurement`](GbizInfoClient::procurement) | `GET /v2/hojin/{corporate_number}/procurement` | [`HojinChildResponse`] |
+//! | [`subsidy`](GbizInfoClient::subsidy) | `GET /v2/hojin/{corporate_number}/subsidy` | [`HojinChildResponse`] |
+//! | [`workplace`](GbizInfoClient::workplace) | `GET /v2/hojin/{corporate_number}/workplace` | [`HojinChildResponse`] |
+//! | [`update_info`](GbizInfoClient::update_info) | `GET /v2/hojin/updateInfo` | [`UpdateInfoHojinResponse`] |
+//! | [`update_info_certification`](GbizInfoClient::update_info_certification) | `GET /v2/hojin/updateInfo/certification` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_commendation`](GbizInfoClient::update_info_commendation) | `GET /v2/hojin/updateInfo/commendation` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_corporation`](GbizInfoClient::update_info_corporation) | `GET /v2/hojin/updateInfo/corporation` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_finance`](GbizInfoClient::update_info_finance) | `GET /v2/hojin/updateInfo/finance` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_patent`](GbizInfoClient::update_info_patent) | `GET /v2/hojin/updateInfo/patent` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_procurement`](GbizInfoClient::update_info_procurement) | `GET /v2/hojin/updateInfo/procurement` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_subsidy`](GbizInfoClient::update_info_subsidy) | `GET /v2/hojin/updateInfo/subsidy` | [`UpdateInfoChildResponse`] |
+//! | [`update_info_workplace`](GbizInfoClient::update_info_workplace) | `GET /v2/hojin/updateInfo/workplace` | [`UpdateInfoChildResponse`] |
+//!
+//! # 関連リンク
+//!
+//! - [gBizINFO](https://info.gbiz.go.jp/)
+//! - [API 仕様 (Swagger UI, v2)](https://api.info.gbiz.go.jp/hojin/swagger-ui/index.html?urls.primaryName=v2)
+//! - [Web API利用申請](https://info.gbiz.go.jp/hojin/various_registration/form)
 
-pub mod types;
-mod http;
+#![warn(missing_docs)]
+#![warn(rustdoc::broken_intra_doc_links)]
+
+pub mod client;
 pub mod error;
+pub mod query;
+pub mod types;
 
-
-pub struct GBizInfoApiV1 {
-    api_token: Option<String>,
-}
-
-
-impl GBizInfoApiV1 {
-    pub fn new<T: ToString>(token: T) -> GBizInfoApiV1 {
-        GBizInfoApiV1 {
-            api_token: Some(token.to_string()),
-        }
-    }
-
-    pub(crate) fn token(&self) -> &str {
-        match self.api_token.as_ref() {
-            None => { "" }
-            Some(v) => { v.as_str() }
-        }
-    }
-    /// GBizInfoApiV1UpdateInfoQuery
-    pub async fn hojin(&self, query: &GBizInfoApiV1HojinQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin", query).await
-    }
-    pub async fn corporate_number(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}", corporate_number).as_str(), &json!({})).await
-    }
-    pub async fn corporate_number_certification(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}/certification", corporate_number).as_str(), &json!({})).await
-    }
-    pub async fn corporate_number_commendation(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}/commendation", corporate_number).as_str(), &json!({})).await
-    }
-    pub async fn corporate_number_finance(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}/finance", corporate_number).as_str(), &json!({})).await
-    }
-    pub async fn corporate_number_patent(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}/patent", corporate_number).as_str(), &json!({})).await
-    }
-    pub async fn corporate_number_procurement(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}/procurement", corporate_number).as_str(), &json!({})).await
-    }
-    pub async fn corporate_number_workplace(&self, corporate_number: &str) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), format!("https://info.gbiz.go.jp/hojin/v1/hojin/{}/workplace", corporate_number).as_str(), &json!({})).await
-    }
-
-    /// GBizInfoApiV1UpdateInfoQuery
-    pub async fn update_info(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo", query).await
-    }
-    pub async fn update_info_certification(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo/certification", query).await
-    }
-    pub async fn update_info_commendation(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo/commendation", query).await
-    }
-    pub async fn update_info_finance(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo/finance", query).await
-    }
-    pub async fn update_info_patent(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo/patent", query).await
-    }
-    pub async fn update_info_procurement(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo/procurement", query).await
-    }
-    pub async fn update_info_workplace(&self, query: &GBizInfoApiV1UpdateInfoQuery) -> Result<HojinInfoResponse, GBizApiError> {
-        HttpClient::get(self.token(), "https://info.gbiz.go.jp/hojin/v1/hojin/updateInfo/workplace", query).await
-    }
-}
-
-#[derive(Default, Clone, Debug, Serialize, Deserialize)]
-pub struct GBizInfoApiV1HojinQuery {
-    pub corporate_number: Option<String>,
-    pub name: Option<String>,
-    pub exist_flg: Option<String>,
-    pub corporate_type: Option<String>,
-    pub prefecture: Option<String>,
-    pub city: Option<String>,
-    pub capital_stock_from: Option<String>,
-    pub capital_stock_to: Option<String>,
-    pub employee_number_from: Option<String>,
-    pub employee_number_to: Option<String>,
-    pub founded_year: Option<String>,
-    pub sales_area: Option<String>,
-    pub business_item: Option<String>,
-    pub unified_qualification: Option<String>,
-    pub unified_qualification_sub01: Option<String>,
-    pub unified_qualification_sub02: Option<String>,
-    pub unified_qualification_sub03: Option<String>,
-    pub unified_qualification_sub04: Option<String>,
-    pub net_sales_summary_of_business_results_from: Option<String>,
-    pub net_sales_summary_of_business_results_to: Option<String>,
-    pub net_income_loss_summary_of_business_results_from: Option<String>,
-    pub net_income_loss_summary_of_business_results_to: Option<String>,
-    pub total_assets_summary_of_business_results_from: Option<String>,
-    pub total_assets_summary_of_business_results_to: Option<String>,
-    pub name_major_shareholders: Option<String>,
-    pub average_continuous_service_years: Option<String>,
-    pub average_age: Option<String>,
-    pub month_average_predetermined_overtime_hours: Option<String>,
-    pub female_workers_proportion: Option<String>,
-    pub year: Option<String>,
-    pub ministry: Option<String>,
-    pub source: Option<String>,
-    pub page: Option<String>,
-    pub limit: Option<String>,
-}
-
-impl GBizInfoApiV1HojinQuery {
-    pub fn set_limit(&mut self, limit: u32) -> &mut Self {
-        self.limit = Some(limit.to_string());
-        self
-    }
-    pub fn set_page(&mut self, page: u32) -> &mut Self {
-        self.page = Some(page.to_string());
-        self
-    }
-}
-
-#[derive(Default, Clone, Debug, Serialize, Deserialize)]
-pub struct GBizInfoApiV1UpdateInfoQuery {
-    /// 検索結果のページ番号：正の整数を設定。 下限値1。
-    pub page: Option<String>,
-    /// 検索対象期間の開始日：yyyyMMdd形式を設定。
-    pub from: Option<String>,
-    /// 検索対象期間の終了日：yyyyMMdd形式を設定
-    pub to: Option<String>,
-}
-
-impl GBizInfoApiV1UpdateInfoQuery {
-    pub fn set_from<T:ToString>(&mut self, from: T) -> &mut Self {
-        self.from = Some(from.to_string());
-        self
-    }
-    pub fn set_to<T:ToString>(&mut self, to: T) -> &mut Self {
-        self.to = Some(to.to_string());
-        self
-    }
-    pub fn set_page(&mut self, page: u32) -> &mut Self {
-        self.page = Some(page.to_string());
-        self
-    }
-}
+pub use client::{DetailRequest, GbizInfoClient, GbizInfoClientBuilder, DEFAULT_BASE_URL};
+pub use error::GbizError;
+pub use query::{HojinSearchQuery, UpdateInfoQuery};
+pub use types::*;

@@ -1,0 +1,22 @@
+{
+ "id": "1180301018771",
+ "errors": null,
+ "message": "200 - OK.",
+ "hojin-infos": [
+  {
+   "corporate_number": "1180301018771",
+   "name": "トヨタ自動車株式会社",
+   "location": "愛知県豊田市トヨタ町１番地",
+   "corporation-info": [
+    {
+     "corporation_name": "トヨタ自動車　株式会社",
+     "corporation_name_furigana": "ﾄﾖﾀｼﾞﾄﾞｳｼﾔ ｶﾌﾞｼｷｶﾞｲｼﾔ",
+     "corporation_location": "愛知県　豊田市　トヨタ町 1",
+     "corporation_location_furigana": "ｱｲﾁｹﾝ ﾄﾖﾀｼ ﾄﾖﾀﾁﾖｳ 1",
+     "insured_number": "83885",
+     "loss_date": null
+    }
+   ]
+  }
+ ]
+}

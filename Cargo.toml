@@ -1,25 +1,21 @@
 [package]
 name = "gbiz-info-api"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+rust-version = "1.70"
 authors = ["uiuifree"]
-description = "gBizInfo APIをRust利用するためのライブラリ"
+description = "gBizINFO REST API (v2) を Rust から利用するためのクライアントライブラリ"
 license = "MIT"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-keywords = ["gBizINFO"]
-readme="README.md"
+repository = "https://github.com/uiuifree/rust-gbiz-info-api"
+keywords = ["gbizinfo", "api-client", "japan", "hojin"]
+categories = ["api-bindings"]
+readme = "README.md"
 
 [dependencies]
-reqwest ={version="~0",features=["json"]}
-
-# Json
-serde = { version = "~1", features = ["derive"] }
-serde_json = "~1"
-log = "0.4.21"
+reqwest = { version = "0.12", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
-tokio = { version = "~1", features = ["full"] }
-dotenv = "0.15.0"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+dotenvy = "0.15"

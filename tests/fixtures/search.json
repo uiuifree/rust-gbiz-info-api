@@ -1,0 +1,43 @@
+{
+ "id": null,
+ "errors": null,
+ "message": "200 - OK.",
+ "hojin-infos": [
+  {
+   "corporate_number": "1000030230012",
+   "name": "豊田市稲橋財産区",
+   "name_en": "Toyota City Inahashizaisanku",
+   "postal_code": "4710025",
+   "location": "愛知県豊田市西町３丁目６０番地",
+   "status": "-",
+   "number_of_activity": "0",
+   "update_date": "2018-04-12T00:00:00+09:00",
+   "meta-data": {
+    "key_field": "1000030230012",
+    "data_quality": "政府連携データ",
+    "source": "法人番号公表サイト",
+    "import_frequency": "日次",
+    "last_acquisition_date": "2025-12-05T00:00:00+09:00",
+    "last_update_date": "2025-12-05T12:32:23+09:00"
+   }
+  },
+  {
+   "corporate_number": "1000030230020",
+   "name": "豊田市中当財産区",
+   "name_en": "Toyota City Nakatouzaisanku",
+   "postal_code": "4710025",
+   "location": "愛知県豊田市西町３丁目６０番地",
+   "status": "-",
+   "number_of_activity": "0",
+   "update_date": "2018-04-12T00:00:00+09:00",
+   "meta-data": {
+    "key_field": "1000030230020",
+    "data_quality": "政府連携データ",
+    "source": "法人番号公表サイト",
+    "import_frequency": "日次",
+    "last_acquisition_date": "2025-12-05T00:00:00+09:00",
+    "last_update_date": "2025-12-05T12:32:23+09:00"
+   }
+  }
+ ]
+}
